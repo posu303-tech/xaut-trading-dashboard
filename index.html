@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XAUT/USD Trading Dashboard</title>
+<style>
+:root{
+  --bg:#0b0e14; --panel:#12161f; --panel2:#171d2b; --line:#232b3d;
+  --up:#26a69a; --down:#ef5350; --gold:#d4af37; --txt:#d8dee9; --dim:#7a8296; --accent:#4c8dff; --warn:#ffb74d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:'Segoe UI',system-ui,sans-serif;padding:14px;max-width:1240px;margin:0 auto}
+.hdr{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px}
+.hdr h1{font-size:20px;color:var(--gold);letter-spacing:.5px}
+.hdr .sub{font-size:12px;color:var(--dim)}
+.istclock{font-size:15px;font-weight:600;text-align:right;line-height:1.3}
+.istclock .lbl{font-size:11px;color:var(--dim);font-weight:400}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:900px){.grid,.grid3{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--dim);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.panel h2 .tag{font-size:10px;color:var(--accent);text-transform:none;letter-spacing:0}
+.price-hero{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.bigprice{font-size:44px;font-weight:700;font-family:'Consolas',monospace}
+.bigprice.up{color:var(--up)} .bigprice.down{color:var(--down)}
+.chg{font-size:16px;font-weight:600}
+.chg.up{color:var(--up)} .chg.down{color:var(--down)}
+.meta{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.5}
+.meta b{color:var(--txt);font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.dot.live{background:var(--up);box-shadow:0 0 6px var(--up)}
+.dot.stale{background:var(--warn)} .dot.off{background:var(--down)}
+canvas#spark{width:100%;height:64px;margin-top:10px;background:var(--panel2);border:1px solid var(--line);border-radius:6px}
+.ticks{font-size:12px;color:var(--dim);margin-top:8px;line-height:1.6;font-family:'Consolas',monospace;max-height:96px;overflow-y:auto}
+.ticks .tickrow{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:2px 0}
+.ticks .tickrow.up{color:var(--up)} .ticks .tickrow.down{color:var(--down)}
+.setup{border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px;background:var(--panel2)}
+.setup .shead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.setup .sname{font-weight:700;font-size:14px}
+.setup .sname .prio{font-size:10px;color:var(--dim);font-weight:400;margin-left:6px}
+.stbadge{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600}
+.stbadge.await{background:#1e2434;color:var(--dim);border:1px solid var(--line)}
+.stbadge.ready{background:#12312c;color:var(--up);border:1px solid var(--up)}
+.stbadge.trig{background:#12312c;color:var(--up);border:1px solid var(--up);animation:pulse 1.2s infinite}
+.stbadge.dead{background:#311717;color:var(--down);border:1px solid var(--down)}
+.stbadge.warn{background:#33260f;color:var(--warn);border:1px solid var(--warn)}
+@keyframes pulse{50%{opacity:.55}}
+.cond{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:12.5px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.cond:last-child{border-bottom:none}
+.cond .lvl{color:var(--dim)}
+.cond .lvl b{color:var(--txt)}
+.cond .dist{font-family:'Consolas',monospace;text-align:right;white-space:nowrap}
+.cond .dist.pos{color:var(--up)} .cond .dist.neg{color:var(--down)} .cond .dist.zero{color:var(--gold);font-weight:700}
+.dbar{height:6px;background:#1e2434;border-radius:3px;margin:6px 0 2px;overflow:hidden}
+.dbar>div{height:100%;border-radius:3px;transition:width .4s}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line);font-family:'Consolas',monospace}
+th:first-child,td:first-child{text-align:left;font-family:'Segoe UI',sans-serif}
+th{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+td .pl{color:var(--up)} td .mi{color:var(--down)} td .eq{color:var(--gold)}
+.ctx{font-size:12px;color:var(--dim);line-height:1.7}
+.ctx b{color:var(--txt)}
+.note{font-size:11px;color:var(--dim);border-top:1px solid var(--line);margin-top:12px;padding-top:8px;line-height:1.6}
+.foot{font-size:11px;color:var(--dim);text-align:center;margin-top:18px;padding-top:10px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div>
+    <h1>XAUT/USD — TETHER GOLD · PRE-MARKET TRADING DESK</h1>
+    <div class="sub">Session: 24/7 tokenized gold · Execution TF: 4h · Levels from analysis as of 13:25 IST (07:55 UTC) 2026-08-20</div>
+  </div>
+  <div class="istclock">
+    <div class="lbl">IST (UTC+5:30)</div>
+    <div id="clock">--:--:--</div>
+    <div class="lbl" id="clockutc">UTC --:--:--</div>
+  </div>
+</div>
+
+<div class="grid">
+  <!-- LIVE PRICE -->
+  <div class="panel">
+    <h2>Live Price <span class="tag" id="venue">connecting…</span></h2>
+    <div class="price-hero">
+      <span class="bigprice" id="price">—</span>
+      <span class="chg" id="chg">—</span>
+    </div>
+    <div class="meta">
+      <span id="feedstate"><span class="dot stale"></span>connecting</span> ·
+      Last tick: <b id="lasttick">—</b> IST &nbsp;·&nbsp; 24h H/L: <b><span id="h24">—</span> / <span id="l24">—</span></b> &nbsp;·&nbsp; 24h vol: <b id="v24">—</b>
+    </div>
+    <canvas id="spark"></canvas>
+    <div class="ticks" id="ticklog"></div>
+  </div>
+
+  <!-- MARKET CONTEXT -->
+  <div class="panel">
+    <h2>Market Context <span class="tag">static · from analysis</span></h2>
+    <div class="ctx">
+      <b>Bias:</b> Bullish (higher TF) — broke 3-week 4040–4390 range Aug 19 with 2.8–3.4× volume expansion (US Treasury 10–30Y buyback plan, DXY &lt;99). Intraday distribution: price under session VWAP after 4504–4506 tag.<br>
+      <b>Regime:</b> EXPANSION — daily ATR 64–70 vs 8–14-pt days Aug 15–16; 4h ATR 28.3. Size at ~50% of last week's notional; stops ≥ 1 ATR4h.<br>
+      <b>Benchmark:</b> Spot gold ~$4,512 (high 4,525.79) · Dec COMEX futures ~$4,570 (contango) · XAUT ~1% discount to spot — spread compression = upside alpha if spot holds.<br>
+      <b>Catalysts:</b> FOMC minutes released 23:30 IST Aug 19 (hawkish undertone, 3 July dissents) — next hard catalyst FOMC Sep 15–16 (~65% hold). Middle East + Brent &gt;$90: headline risk both ways.<br>
+      <b>ATR(14):</b> 4h 28.28 · daily 64.43 (CG) / 69.56 (GT)
+    </div>
+    <h2 style="margin-top:14px">Level Watch <span class="tag">live distance</span></h2>
+    <table id="lvltable">
+      <thead><tr><th>Level</th><th>Price</th><th>Δ from live</th><th>%</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- SETUPS -->
+<div class="grid3" id="setups"></div>
+
+<div class="note">
+  <b>Notes:</b> Live feed: OKX XAUT-USDT WebSocket (REST 5s fallback → Gate.io). Trigger status is monitored tick-by-tick on live price; Setup B needs a <i>4h close</i> above the level (live price crossing is a warning, not confirmation). Levels were computed from CoinGecko aggregate + Gate.io 4h OHLCV (profile) as of 13:25 IST 2026-08-20 — pivots/EMA/fib/VWAP drift intraday and should be recomputed next session. Options data unavailable (no XAUT options market). Analysis for planning only — not investment advice.
+</div>
+<div class="foot">XAUT/USD Pre-Market Desk · all times IST (UTC+5:30) · data: OKX / Gate.io / CoinGecko</div>
+
+<script>
+'use strict';
+/* ============ CONFIG: levels from desk analysis 2026-08-20 07:55 UTC ============ */
+const ANALYSIS_TS = new Date('2026-08-20T07:55:00Z');
+const LAST_SNAPSHOT = { cg: 4465.86, gt: 4470.60 };
+
+const LEVELS = [
+  { n:'Prior day High (Aug 19)',     p:4487.26 }, { n:'Prior day Low (Aug 19)',      p:4317.36 }, { n:'Prior day Close (Aug 19)',   p:4487.15 },
+  { n:'Today High (04–08 UTC 4h)',   p:4506.20 }, { n:'Today Low (04–08 UTC 4h)',    p:4461.97 },
+  { n:'Session VWAP (00:00 UTC anchor)', p:4476.29 }, { n:'Prior-day VWAP',            p:4433.80 }, { n:'VWAP rolling 24h',           p:4440.21 },
+  { n:'Pivot P',                     p:4430.59 }, { n:'R1', p:4543.82 }, { n:'R2', p:4600.49 }, { n:'R3', p:4713.72 },
+  { n:'S1', p:4373.92 }, { n:'S2', p:4260.69 }, { n:'S3', p:4204.02 },
+  { n:'VP POC (5/10/20d)',           p:4360.00 }, { n:'VP VAH (5d)',                 p:4485.00 }, { n:'VP VAL (5d)',                p:4340.00 },
+  { n:'EMA 9 (daily)',               p:4390.99 }, { n:'EMA 20 (daily)',             p:4300.03 }, { n:'EMA 50 (daily)',             p:4223.36 },
+  { n:'EMA 200 (daily)',             p:4314.81 }, { n:'SMA 200 (daily)',            p:4533.97 },
+  { n:'Fib 0.236',                   p:4361.90 }, { n:'Fib 0.382',                  p:4389.50 }, { n:'Fib 0.500',                  p:4411.80 },
+  { n:'Fib 0.618',                   p:4434.10 }, { n:'Fib 0.786',                  p:4465.80 },
+  { n:'Spot gold (XAU, news)',       p:4512.00 }, { n:'Dec COMEX futures (news)',    p:4570.00 }
+];
+
+const SETUPS = [
+  {
+    id:'A', name:'Pullback Long', prio:'primary',
+    conditions:[
+      { label:'Entry zone 4412–4434 (Fib 0.5/0.618 + prior-day VWAP)', lo:4412.0, hi:4434.1 },
+      { label:'Invalidation — 4h close < 4389.5 (Fib 0.382 + EMA9)',  stop:4389.5 },
+      { label:'Target 1 — 4487.3 (prior close/high)',                 tgt:4487.3 },
+      { label:'Target 2 — 4506.2 (2-month high)',                     tgt:4506.2 }
+    ],
+    rr:'~1.9:1 → 2.5:1', confirm:'Pullback on contracting vol; reclaim candle ≥ ~800 XAUT (GT), buy-delta positive'
+  },
+  {
+    id:'B', name:'Breakout Continuation', prio:'contingent on A or momentum',
+    conditions:[
+      { label:'Trigger — 4h close > 4506.2 (2-mo high)',              trig:4506.2 },
+      { label:'Invalidation — 4h close < 4487.3 (prior close)',       stop:4487.3 },
+      { label:'Target 1 — 4543.8 (R1 + SMA200 4534)',                 tgt:4543.8 },
+      { label:'Target 2 — 4600.5 (R2)',                               tgt:4600.5 }
+    ],
+    rr:'~1.85:1 → 4.6:1', confirm:'Breakout candle ≥ ~2,000 XAUT (GT) / >$150M aggregate; spot gold must clear 4525.8; low-volume poke = trap'
+  },
+  {
+    id:'C', name:'Fade Extension', prio:'low priority · counter-trend',
+    conditions:[
+      { label:'Entry zone 4543.8–4560 (R1 + SMA200)',                 lo:4543.8, hi:4560.0 },
+      { label:'Invalidation — 4h close > 4600.5 (R2)',                stop:4600.5 },
+      { label:'Target 1 — 4476.3 (session VWAP)',                     tgt:4476.3 },
+      { label:'Target 2 — 4433.8 (prior-day VWAP)',                   tgt:4433.8 }
+    ],
+    rr:'~1.8:1 → 2.4:1', confirm:'Only with clear sell-delta / low-volume up-candles; skip unless Setups A & B dead'
+  }
+];
+
+/* ============ IST formatting ============ */
+const IST = new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour12:false,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const IST_T = new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour12:false,hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const ist = ts => IST.format(ts);
+const istT = ts => IST_T.format(ts);
+const el = id => document.getElementById(id);
+
+setInterval(()=>{
+  el('clock').textContent = istT(new Date());
+  el('clockutc').textContent = 'UTC ' + new Date().toISOString().slice(11,19);
+}, 1000);
+
+/* ============ Live feed: OKX WS → REST fallback ============ */
+let price=null, prevTick=null, ticks=[];
+const TICKLOG_MAX=8;
+
+function fmtTick(p){ return p>=1000 ? p.toFixed(2) : p.toFixed(4); }
+function setFeed(state, venueTxt){
+  el('feedstate').innerHTML = state;
+  el('venue').textContent = venueTxt || el('venue').textContent;
+}
+function onTick(p, src){
+  const changed = p !== prevTick;
+  prevTick = p;
+  if (changed){
+    ticks.push(p); if (ticks.length>120) ticks.shift();
+    drawSpark();
+    const row = document.createElement('div');
+    row.className = 'tickrow' + (ticks.length>1 ? (p>=ticks[ticks.length-2]?' up':' down') : '');
+    row.innerHTML = `<span>${istT(new Date())} IST · ${src}</span><span>${fmtTick(p)}</span>`;
+    const log = el('ticklog');
+    log.prepend(row);
+    while (log.children.length > TICKLOG_MAX) log.removeChild(log.lastChild);
+  }
+  updateAll();
+}
+function setPrice(p, src){
+  price = p;
+  el('price').textContent = fmtTick(p);
+  el('price').className = 'bigprice' + (prevTick!=null ? (p>=prevTick?' up':' down') : '');
+  el('lasttick').textContent = istT(new Date());
+  onTick(p, src);
+}
+function set24h(h,l,v,chgPct){
+  if(h!=null) el('h24').textContent = fmtTick(h);
+  if(l!=null) el('l24').textContent = fmtTick(l);
+  if(v!=null) el('v24').textContent = v;
+  if(chgPct!=null){
+    el('chg').textContent = (chgPct>=0?'+':'')+chgPct.toFixed(2)+'% 24h';
+    el('chg').className = 'chg ' + (chgPct>=0?'up':'down');
+  }
+}
+
+/* OKX REST fallback */
+async function okxRest(){
+  const r = await fetch('https://www.okx.com/api/v5/market/ticker?instId=XAUT-USDT');
+  if(!r.ok) throw new Error('okx '+r.status);
+  const j = await r.json();
+  const d = j.data[0];
+  setPrice(parseFloat(d.last),'OKX REST');
+  set24h(parseFloat(d.high24h),parseFloat(d.low24h),(parseFloat(d.vol24h)/1e3).toFixed(1)+'K XAUT',parseFloat(d.open24h)?(parseFloat(d.last)/parseFloat(d.open24h)-1)*100:null);
+  setFeed('<span class="dot live"></span>OKX REST · live', 'OKX REST · 5s');
+}
+async function gateRest(){
+  const r = await fetch('https://api.gateio.ws/api/v4/spot/tickers?currency_pair=XAUT_USDT');
+  if(!r.ok) throw new Error('gate '+r.status);
+  const d = (await r.json())[0];
+  setPrice(parseFloat(d.last),'Gate REST');
+  set24h(parseFloat(d.high_24h),parseFloat(d.low_24h),(parseFloat(d.base_volume)/1e3).toFixed(1)+'K XAUT',parseFloat(d.change_percentage));
+  setFeed('<span class="dot live"></span>Gate REST · live', 'Gate REST · 5s');
+}
+async function restLoop(){
+  try{ await okxRest(); }
+  catch(e){ try{ await gateRest(); }catch(e2){
+    setFeed('<span class="dot off"></span>feed offline — retrying', 'offline');
+  }}
+}
+setInterval(restLoop, 5000);
+
+/* OKX WebSocket (true tick stream) */
+function wsConnect(){
+  let ws;
+  try{ ws = new WebSocket('wss://ws.okx.com:8443/ws/v5/public'); }
+  catch(e){ return; }
+  setFeed('<span class="dot stale"></span>WS connecting…','OKX WS');
+  ws.onopen = ()=>{
+    ws.send(JSON.stringify({op:'subscribe',args:[{channel:'tickers',instId:'XAUT-USDT'}]}));
+    setFeed('<span class="dot live"></span>OKX WS · tick-by-tick','OKX WS · tick');
+  };
+  ws.onmessage = e=>{
+    const j = JSON.parse(e.data);
+    if(j.data && j.data[0] && j.data[0].last){
+      const d = j.data[0];
+      setPrice(parseFloat(d.last),'OKX WS');
+      set24h(parseFloat(d.high24h),parseFloat(d.low24h),(parseFloat(d.vol24h)/1e3).toFixed(1)+'K XAUT',parseFloat(d.open24h)?(parseFloat(d.last)/parseFloat(d.open24h)-1)*100:null);
+    }
+  };
+  ws.onclose = ()=>{ setFeed('<span class="dot stale"></span>WS reconnecting…','REST fallback'); setTimeout(wsConnect, 3000); };
+  ws.onerror = ()=>ws.close();
+}
+wsConnect();
+restLoop(); /* immediate first paint */
+setTimeout(updateAll, 300);
+
+/* ============ Setups + distances ============ */
+const fmt2 = n => n.toFixed(2);
+function dist(p, level){ return level - p; }
+function distRow(p, level, label){
+  const d = dist(p, level);
+  const cls = Math.abs(d) < 0.005 ? 'zero' : d > 0 ? 'pos' : 'neg';
+  const txt = Math.abs(d) < 0.005 ? 'HIT' : (d>0?'+':'−') + fmt2(Math.abs(d));
+  return { label, d, cls, txt, pct: (Math.abs(d)/p*100).toFixed(2) };
+}
+
+function setupStatus(s, p){
+  const z = s.conditions[0];
+  if (z.trig != null){                       /* Setup B type: trigger level */
+    if (p > z.trig)  return { cls:'trig',  txt:'TRIGGERED*' };   /* * = needs 4h close confirm */
+    if (p < s.conditions[1].stop) return { cls:'dead', txt:'INVALIDATED' };
+    return { cls:'await', txt:'AWAITING' };
+  }
+  if (z.lo != null){                         /* Setup A/C type: entry zone */
+    if (p < s.conditions[1].stop) return { cls:'dead', txt:'INVALIDATED' };
+    if (p >= z.lo && p <= z.hi)    return { cls:'ready', txt:'IN ZONE — READY' };
+    if (p < z.lo && p >= s.conditions[1].stop) return { cls:'warn', txt:'BELOW ZONE — NEAR STOP' };
+    if (p > z.hi)                  return { cls:'await', txt:'AWAITING' };
+  }
+  return { cls:'await', txt:'AWAITING' };
+}
+
+function renderSetups(){
+  const wrap = el('setups');
+  wrap.innerHTML = '';
+  for (const s of SETUPS){
+    const p = price ?? LAST_SNAPSHOT.cg;
+    const st = setupStatus(s, p);
+    const card = document.createElement('div');
+    card.className = 'panel setup';
+    let html = `<div class="shead"><span class="sname">Setup ${s.id} — ${s.name} <span class="prio">${s.prio}</span></span>
+      <span class="stbadge ${st.cls}" title="${s.confirm}">${st.txt}${st.cls==='trig' ? ' (4h-close pending)' : ''}</span></div>`;
+    for (const c of s.conditions){
+      let r;
+      if (c.trig != null)      r = distRow(p, c.trig, 'Trigger 4h close > ' + c.trig.toFixed(1));
+      else if (c.lo != null){
+        const inZone = p >= c.lo && p <= c.hi;
+        const near = inZone ? p : (p < c.lo ? c.lo : c.hi);
+        r = distRow(p, near, `Entry zone ${c.lo.toFixed(0)}–${c.hi.toFixed(0)}`);
+        if (inZone){ r.txt='IN ZONE'; r.cls='zero'; r.pct='0.00'; }
+      }
+      else if (c.stop != null) r = distRow(p, c.stop, 'Invalidation (stop) ' + c.stop.toFixed(1));
+      else if (c.tgt != null)  r = distRow(p, c.tgt, 'Target ' + c.tgt.toFixed(1));
+      const barW = Math.min(100, Math.abs(r.d)/p*100*8); /* 1% = 8% bar */
+      html += `<div class="cond"><div class="lvl">${r.label}</div>
+        <div class="dist ${r.cls}">${r.txt} <span style="color:var(--dim)">(${r.pct}%)</span></div></div>
+        <div class="dbar"><div style="width:${barW}%;background:${r.cls==='zero'?'var(--gold)':r.cls==='pos'?'var(--up)':'var(--down)'}"></div></div>`;
+    }
+    html += `<div class="meta" style="margin-top:8px"><b>R:R:</b> ${s.rr}<br><b>Confirm:</b> ${s.confirm}</div>`;
+    card.innerHTML = html;
+    wrap.appendChild(card);
+  }
+}
+
+function renderLevels(){
+  const tb = el('lvltable').querySelector('tbody');
+  tb.innerHTML = '';
+  const p = price ?? LAST_SNAPSHOT.cg;
+  for (const L of LEVELS){
+    const r = distRow(p, L.p, L.n);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${L.n}</td><td>${L.p.toFixed(2)}</td>
+      <td class="${r.cls}">${r.txt}</td><td class="${r.cls}">${r.pct}%</td>`;
+    tb.appendChild(tr);
+  }
+}
+
+function updateAll(){
+  renderSetups();
+  renderLevels();
+}
+
+/* ============ Sparkline ============ */
+function drawSpark(){
+  const cv = el('spark'), ctx = cv.getContext('2d');
+  cv.width = cv.clientWidth * (window.devicePixelRatio||1);
+  cv.height = cv.clientHeight * (window.devicePixelRatio||1);
+  ctx.scale(window.devicePixelRatio||1, window.devicePixelRatio||1);
+  const w = cv.clientWidth, h = cv.clientHeight;
+  ctx.clearRect(0,0,w,h);
+  if (ticks.length < 2) return;
+  const min = Math.min(...ticks), max = Math.max(...ticks), span = (max-min)||1;
+  ctx.beginPath();
+  ticks.forEach((t,i)=>{
+    const x = i/(ticks.length-1)*w;
+    const y = h - 6 - (t-min)/span*(h-12);
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.strokeStyle = ticks[ticks.length-1] >= ticks[0] ? '#26a69a' : '#ef5350';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+}
+window.addEventListener('resize', drawSpark);
+</script>
+</body>
+</html>
